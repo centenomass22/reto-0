@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h2>Editar reserva</h2>
+  <form method="post">
+    <label>Cancha
+      <select name="cancha">
+        {% for c in canchas %}
+          <option value="{{ c }}" {% if c == reserva.cancha %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Fecha
+      <input type="date" name="fecha" value="{{ reserva.fecha }}">
+    </label>
+    <label>Hora
+      <select name="hora">
+        {% for h in horas %}
+          <option value="{{ h }}" {% if h == reserva.hora %}selected{% endif %}>{{ h }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Notas
+      <input type="text" name="notas" value="{{ reserva.notas }}">
+    </label>
+    <button type="submit">Guardar cambios</button>
+  </form>
+</section>
+{% endblock %}

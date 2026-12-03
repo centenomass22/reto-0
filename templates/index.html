@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block content %}
+{% if usuario_actual %}
+<section class="card">
+  <h2>Nueva reserva</h2>
+  <form method="post" action="{{ url_for('crear_reserva') }}">
+    <label>Cancha
+      <select name="cancha">
+        {% for c in canchas %}
+          <option value="{{ c }}">{{ c }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Fecha
+      <input type="date" name="fecha">
+    </label>
+    <label>Hora
+      <select name="hora">
+        {% for h in horas %}
+          <option value="{{ h }}">{{ h }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Notas
+      <input type="text" name="notas" placeholder="Partido amistoso">
+    </label>
+    <button type="submit">Reservar</button>
+  </form>
+</section>
+{% else %}
+<section class="card">
+  <p>Inicia sesión o regístrate para reservar una cancha deportiva por hora.</p>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Reservas registradas</h2>
+  {% if reservas %}
+    <table>
+      <thead>
+        <tr>
+          <th>Cancha</th>
+          <th>Fecha</th>
+          <th>Hora</th>
+          <th>Usuario</th>
+          <th>Notas</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in reservas %}
+        <tr>
+          <td>{{ r.cancha }}</td>
+          <td>{{ r.fecha }}</td>
+          <td>{{ r.hora }}</td>
+          <td>{{ r.username }}</td>
+          <td>{{ r.notas }}</td>
+          <td>
+            {% if usuario_id == r.usuario_id %}
+              <a href="{{ url_for('editar_reserva', reserva_id=r.id) }}">Editar</a>
+              <form method="post" action="{{ url_for('eliminar_reserva', reserva_id=r.id) }}" class="inline">
+                <button type="submit">Eliminar</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>No hay reservas registradas todavía.</p>
+  {% endif %}
+</section>
+{% endblock %}
