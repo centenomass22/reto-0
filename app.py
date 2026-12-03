@@ -3,6 +3,7 @@ import sqlite3
 
 from dotenv import load_dotenv
 from flask import Flask, flash, g, redirect, render_template, request, session, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
 
 load_dotenv()
 
@@ -76,12 +77,27 @@ def index():
     )
 
 
+def validar_reserva(cancha, fecha, hora, notas):
+    """Valida campos obligatorios y longitud máxima de una reserva."""
+    if cancha not in CANCHAS or not fecha or hora not in HORAS:
+        return "Completa cancha, fecha y hora válidas."
+    if len(notas) > 500:
+        return "Las notas no pueden superar 500 caracteres."
+    return None
+
+
 @app.route("/registro", methods=["GET", "POST"])
 def registro():
     init_db()
     if request.method == "POST":
-        username = request.form.get("username", "")
+        username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
+        if not username or not password.strip():
+            flash("Usuario y contraseña obligatorios.", "error")
+            return render_template("registro.html"), 400
+        if len(username) > 100 or len(password) > 200:
+            flash("Los campos exceden la longitud máxima.", "error")
+            return render_template("registro.html"), 400
         db = get_db()
         existente = db.execute(
             "SELECT id FROM usuarios WHERE username = ?", (username,)
@@ -89,9 +105,10 @@ def registro():
         if existente:
             flash("El nombre de usuario ya existe.", "error")
             return render_template("registro.html")
+        password_hash = generate_password_hash(password)
         db.execute(
             "INSERT INTO usuarios (username, password) VALUES (?, ?)",
-            (username, password),
+            (username, password_hash),
         )
         db.commit()
         flash("Usuario registrado. Ahora puedes iniciar sesión.", "ok")
@@ -107,10 +124,10 @@ def login():
         password = request.form.get("password", "")
         db = get_db()
         usuario = db.execute(
-            "SELECT id, username, password FROM usuarios WHERE username = ? AND password = ?",
-            (username, password),
+            "SELECT id, username, password FROM usuarios WHERE username = ?",
+            (username,),
         ).fetchone()
-        if usuario is None:
+        if usuario is None or not check_password_hash(usuario["password"], password):
             flash("Credenciales inválidas.", "error")
             return render_template("login.html"), 401
         session["usuario_id"] = usuario["id"]
@@ -129,10 +146,14 @@ def logout():
 def crear_reserva():
     if "usuario_id" not in session:
         return redirect(url_for("login"))
-    cancha = request.form.get("cancha", "")
-    fecha = request.form.get("fecha", "")
-    hora = request.form.get("hora", "")
-    notas = request.form.get("notas", "")
+    cancha = request.form.get("cancha", "").strip()
+    fecha = request.form.get("fecha", "").strip()
+    hora = request.form.get("hora", "").strip()
+    notas = request.form.get("notas", "").strip()
+    error = validar_reserva(cancha, fecha, hora, notas)
+    if error:
+        flash(error, "error")
+        return redirect(url_for("index")), 400
     db = get_db()
     cruce = db.execute(
         "SELECT id FROM reservas WHERE cancha = ? AND fecha = ? AND hora = ?",
@@ -158,11 +179,17 @@ def editar_reserva(reserva_id):
     reserva = db.execute("SELECT * FROM reservas WHERE id = ?", (reserva_id,)).fetchone()
     if reserva is None:
         return "Reserva no encontrada", 404
+    if reserva["usuario_id"] != session["usuario_id"]:
+        return "No autorizado", 403
     if request.method == "POST":
-        cancha = request.form.get("cancha", "")
-        fecha = request.form.get("fecha", "")
-        hora = request.form.get("hora", "")
-        notas = request.form.get("notas", "")
+        cancha = request.form.get("cancha", "").strip()
+        fecha = request.form.get("fecha", "").strip()
+        hora = request.form.get("hora", "").strip()
+        notas = request.form.get("notas", "").strip()
+        error = validar_reserva(cancha, fecha, hora, notas)
+        if error:
+            flash(error, "error")
+            return render_template("editar.html", reserva=reserva, canchas=CANCHAS, horas=HORAS), 400
         cruce = db.execute(
             "SELECT id FROM reservas WHERE cancha = ? AND fecha = ? AND hora = ? AND id != ?",
             (cancha, fecha, hora, reserva_id),
@@ -185,9 +212,13 @@ def eliminar_reserva(reserva_id):
     if "usuario_id" not in session:
         return redirect(url_for("login"))
     db = get_db()
-    reserva = db.execute("SELECT id FROM reservas WHERE id = ?", (reserva_id,)).fetchone()
+    reserva = db.execute(
+        "SELECT id, usuario_id FROM reservas WHERE id = ?", (reserva_id,)
+    ).fetchone()
     if reserva is None:
         return "Reserva no encontrada", 404
+    if reserva["usuario_id"] != session["usuario_id"]:
+        return "No autorizado", 403
     db.execute("DELETE FROM reservas WHERE id = ?", (reserva_id,))
     db.commit()
     flash("Reserva eliminada.", "ok")
