@@ -160,6 +160,8 @@ def editar_reserva(reserva_id):
     reserva = db.execute("SELECT * FROM reservas WHERE id = ?", (reserva_id,)).fetchone()
     if reserva is None:
         return "Reserva no encontrada", 404
+    if reserva["usuario_id"] != session["usuario_id"]:
+        return "No autorizado", 403
     if request.method == "POST":
         cancha = request.form.get("cancha", "")
         fecha = request.form.get("fecha", "")
@@ -187,9 +189,13 @@ def eliminar_reserva(reserva_id):
     if "usuario_id" not in session:
         return redirect(url_for("login"))
     db = get_db()
-    reserva = db.execute("SELECT id FROM reservas WHERE id = ?", (reserva_id,)).fetchone()
+    reserva = db.execute(
+        "SELECT id, usuario_id FROM reservas WHERE id = ?", (reserva_id,)
+    ).fetchone()
     if reserva is None:
         return "Reserva no encontrada", 404
+    if reserva["usuario_id"] != session["usuario_id"]:
+        return "No autorizado", 403
     db.execute("DELETE FROM reservas WHERE id = ?", (reserva_id,))
     db.commit()
     flash("Reserva eliminada.", "ok")
