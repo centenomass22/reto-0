@@ -77,12 +77,27 @@ def index():
     )
 
 
+def validar_reserva(cancha, fecha, hora, notas):
+    """Valida campos obligatorios y longitud máxima de una reserva."""
+    if cancha not in CANCHAS or not fecha or hora not in HORAS:
+        return "Completa cancha, fecha y hora válidas."
+    if len(notas) > 500:
+        return "Las notas no pueden superar 500 caracteres."
+    return None
+
+
 @app.route("/registro", methods=["GET", "POST"])
 def registro():
     init_db()
     if request.method == "POST":
-        username = request.form.get("username", "")
+        username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
+        if not username or not password.strip():
+            flash("Usuario y contraseña obligatorios.", "error")
+            return render_template("registro.html"), 400
+        if len(username) > 100 or len(password) > 200:
+            flash("Los campos exceden la longitud máxima.", "error")
+            return render_template("registro.html"), 400
         db = get_db()
         existente = db.execute(
             "SELECT id FROM usuarios WHERE username = ?", (username,)
@@ -131,10 +146,14 @@ def logout():
 def crear_reserva():
     if "usuario_id" not in session:
         return redirect(url_for("login"))
-    cancha = request.form.get("cancha", "")
-    fecha = request.form.get("fecha", "")
-    hora = request.form.get("hora", "")
-    notas = request.form.get("notas", "")
+    cancha = request.form.get("cancha", "").strip()
+    fecha = request.form.get("fecha", "").strip()
+    hora = request.form.get("hora", "").strip()
+    notas = request.form.get("notas", "").strip()
+    error = validar_reserva(cancha, fecha, hora, notas)
+    if error:
+        flash(error, "error")
+        return redirect(url_for("index")), 400
     db = get_db()
     cruce = db.execute(
         "SELECT id FROM reservas WHERE cancha = ? AND fecha = ? AND hora = ?",
@@ -163,10 +182,14 @@ def editar_reserva(reserva_id):
     if reserva["usuario_id"] != session["usuario_id"]:
         return "No autorizado", 403
     if request.method == "POST":
-        cancha = request.form.get("cancha", "")
-        fecha = request.form.get("fecha", "")
-        hora = request.form.get("hora", "")
-        notas = request.form.get("notas", "")
+        cancha = request.form.get("cancha", "").strip()
+        fecha = request.form.get("fecha", "").strip()
+        hora = request.form.get("hora", "").strip()
+        notas = request.form.get("notas", "").strip()
+        error = validar_reserva(cancha, fecha, hora, notas)
+        if error:
+            flash(error, "error")
+            return render_template("editar.html", reserva=reserva, canchas=CANCHAS, horas=HORAS), 400
         cruce = db.execute(
             "SELECT id FROM reservas WHERE cancha = ? AND fecha = ? AND hora = ? AND id != ?",
             (cancha, fecha, hora, reserva_id),

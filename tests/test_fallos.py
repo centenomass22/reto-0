@@ -75,3 +75,49 @@ def test_control_de_acceso_en_reservas():
     conn.close()
     assert despues is not None
     assert despues["notas"] == f"Original {sufijo}"
+
+
+def test_validacion_de_entradas():
+    sufijo = random.randint(10000, 99999)
+    cliente = app.test_client()
+
+    conn = sqlite3.connect(DATABASE)
+    usuarios_antes = conn.execute("SELECT COUNT(*) FROM usuarios").fetchone()[0]
+    conn.close()
+
+    resp_vacio = cliente.post(
+        "/registro",
+        data={"username": "   ", "password": "ClavePrueba123*"},
+        follow_redirects=True,
+    )
+    assert resp_vacio.status_code in (200, 400)
+
+    conn = sqlite3.connect(DATABASE)
+    usuarios_despues = conn.execute("SELECT COUNT(*) FROM usuarios").fetchone()[0]
+    conn.close()
+    assert usuarios_despues == usuarios_antes
+
+    usuario = f"val_{sufijo}"
+    cliente.post("/registro", data={"username": usuario, "password": "ClavePrueba123*"})
+    cliente.post("/login", data={"username": usuario, "password": "ClavePrueba123*"})
+
+    conn = sqlite3.connect(DATABASE)
+    reservas_antes = conn.execute("SELECT COUNT(*) FROM reservas").fetchone()[0]
+    conn.close()
+
+    resp_largo = cliente.post(
+        "/reservas",
+        data={
+            "cancha": "Cancha Sintética 1",
+            "fecha": f"{random.randint(2030, 2090)}-05-10",
+            "hora": random.choice(HORAS),
+            "notas": "x" * 600,
+        },
+        follow_redirects=True,
+    )
+    assert resp_largo.status_code in (200, 400)
+
+    conn = sqlite3.connect(DATABASE)
+    reservas_despues = conn.execute("SELECT COUNT(*) FROM reservas").fetchone()[0]
+    conn.close()
+    assert reservas_despues == reservas_antes
