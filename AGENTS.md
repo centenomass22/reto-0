@@ -31,3 +31,4 @@ Valida que no existan reservas cruzadas en la misma cancha, fecha y hora.
 - No hacer commit ni push.
 
 ## Lecciones aprendidas
+- Las contraseñas se guardan siempre con hash (`generate_password_hash` / `check_password_hash`), nunca en texto plano.

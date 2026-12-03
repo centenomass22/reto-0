@@ -3,6 +3,7 @@ import sqlite3
 
 from dotenv import load_dotenv
 from flask import Flask, flash, g, redirect, render_template, request, session, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
 
 load_dotenv()
 
@@ -89,9 +90,10 @@ def registro():
         if existente:
             flash("El nombre de usuario ya existe.", "error")
             return render_template("registro.html")
+        password_hash = generate_password_hash(password)
         db.execute(
             "INSERT INTO usuarios (username, password) VALUES (?, ?)",
-            (username, password),
+            (username, password_hash),
         )
         db.commit()
         flash("Usuario registrado. Ahora puedes iniciar sesión.", "ok")
@@ -107,10 +109,10 @@ def login():
         password = request.form.get("password", "")
         db = get_db()
         usuario = db.execute(
-            "SELECT id, username, password FROM usuarios WHERE username = ? AND password = ?",
-            (username, password),
+            "SELECT id, username, password FROM usuarios WHERE username = ?",
+            (username,),
         ).fetchone()
-        if usuario is None:
+        if usuario is None or not check_password_hash(usuario["password"], password):
             flash("Credenciales inválidas.", "error")
             return render_template("login.html"), 401
         session["usuario_id"] = usuario["id"]
